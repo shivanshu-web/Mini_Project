@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from typing import Literal
 import joblib
@@ -5,6 +6,10 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from xai_explainer import LaptopPriceExplainer
+
+logger = logging.getLogger("laptop_ml_service")
 
 app = FastAPI(
     title="Laptop Price Prediction ML Service",
@@ -27,6 +32,13 @@ LEARNED_CATEGORIES = {
     col: [str(val) for val in cats]
     for col, cats in zip(CATEGORICAL_COLUMNS, ohe.categories_)
 }
+
+# SHAP explainer (XAI). A failure here must never take /predict down.
+try:
+    explainer = LaptopPriceExplainer(pipeline)
+except Exception as exc:  # pragma: no cover
+    explainer = None
+    logger.error("XAI explainer could not be initialised: %s", exc)
 
 
 class LaptopSpecsRequest(BaseModel):
@@ -53,6 +65,26 @@ class PredictionResponse(BaseModel):
     estimated_price_inr: float
     formatted_price_inr: str
     computed_features: dict
+
+
+class ContributionItem(BaseModel):
+    feature: str
+    label: str
+    value: str
+    impact_inr: float
+    log_impact: float
+    direction: Literal["increase", "decrease", "neutral"]
+    share_pct: float
+
+
+class ExplanationResponse(BaseModel):
+    estimated_price_inr: float
+    formatted_price_inr: str
+    base_price_inr: float
+    total_positive_inr: float
+    total_negative_inr: float
+    computed_features: dict
+    contributions: list[ContributionItem]
 
 
 def compute_display_features(resolution: str, screen_size: float) -> tuple[float, int]:
@@ -96,23 +128,29 @@ def get_model_metadata():
     }
 
 
+def build_input_frame(specs: LaptopSpecsRequest) -> tuple[pd.DataFrame, float, int]:
+    """Turn the API request into the single-row DataFrame the pipeline expects."""
+    ppi, is_4k = compute_display_features(specs.resolution, specs.screen_size)
+
+    # Column names must match pipeline.feature_names_in_
+    input_df = pd.DataFrame([{
+        "Company": specs.company,
+        "TypeName": specs.type_name,
+        "Ram": specs.ram,
+        "Gpu": specs.gpu,
+        "OpSys": specs.op_sys,
+        "4K": is_4k,
+        "PPI": ppi,
+        "Cpu_brand": specs.cpu_brand,
+        "SSD": specs.ssd,
+    }])
+    return input_df, ppi, is_4k
+
+
 @app.post("/predict", response_model=PredictionResponse)
 def predict_price(specs: LaptopSpecsRequest):
     try:
-        ppi, is_4k = compute_display_features(specs.resolution, specs.screen_size)
-
-        # Column names must match pipeline.feature_names_in_
-        input_df = pd.DataFrame([{
-            "Company": specs.company,
-            "TypeName": specs.type_name,
-            "Ram": specs.ram,
-            "Gpu": specs.gpu,
-            "OpSys": specs.op_sys,
-            "4K": is_4k,
-            "PPI": ppi,
-            "Cpu_brand": specs.cpu_brand,
-            "SSD": specs.ssd,
-        }])
+        input_df, ppi, is_4k = build_input_frame(specs)
 
         log_price = float(pipeline.predict(input_df)[0])
         price_inr = round(float(np.exp(log_price)), 2)
@@ -124,3 +162,17 @@ def predict_price(specs: LaptopSpecsRequest):
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Prediction failed: {str(exc)}") from exc
+
+
+@app.post("/explain", response_model=ExplanationResponse)
+def explain_prediction(specs: LaptopSpecsRequest):
+    """SHAP explanation: how much each feature pushed the price up or down (in INR)."""
+    if explainer is None:
+        raise HTTPException(status_code=503, detail="XAI explainer is not available.")
+    try:
+        input_df, ppi, is_4k = build_input_frame(specs)
+        explanation = explainer.explain(input_df)
+        explanation["computed_features"] = {"PPI": ppi, "4K": is_4k}
+        return ExplanationResponse(**explanation)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Explanation failed: {str(exc)}") from exc
