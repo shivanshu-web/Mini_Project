@@ -1,1 +1,21 @@
 @import "tailwindcss";
+
+/* Bars in the XAI chart grow outwards from the centre axis */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-grow {
+  animation: grow-x 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-grow {
+    animation: none;
+  }
+}
