@@ -27,6 +27,20 @@ const mlClient = axios.create({
   timeout: 10000,
 });
 
+// Maps the frontend request body to the payload expected by the ML service.
+// Shared by /api/predict and /api/explain so both always send identical inputs.
+const buildSpecsPayload = (body) => ({
+  company: body.company,
+  type_name: body.type_name,
+  ram: Number(body.ram),
+  gpu: body.gpu,
+  op_sys: body.op_sys,
+  cpu_brand: body.cpu_brand,
+  ssd: Number(body.ssd),
+  screen_size: Number(body.screen_size),
+  resolution: body.resolution,
+});
+
 // 1. Combined Health Check (Express + Python ML Service)
 app.get("/api/health", async (req, res) => {
   try {
@@ -62,17 +76,7 @@ app.get("/api/metadata", async (req, res) => {
 // 3. Predict Laptop Price
 app.post("/api/predict", async (req, res) => {
   try {
-    const payload = {
-      company: req.body.company,
-      type_name: req.body.type_name,
-      ram: Number(req.body.ram),
-      gpu: req.body.gpu,
-      op_sys: req.body.op_sys,
-      cpu_brand: req.body.cpu_brand,
-      ssd: Number(req.body.ssd),
-      screen_size: Number(req.body.screen_size),
-      resolution: req.body.resolution,
-    };
+    const payload = buildSpecsPayload(req.body);
 
     const { data } = await mlClient.post("/predict", payload);
 
@@ -101,7 +105,36 @@ app.post("/api/predict", async (req, res) => {
   }
 });
 
-// 4. Get Recent Predictions History
+// 4. Explain a Prediction (SHAP impact of each feature, in INR)
+app.post("/api/explain", async (req, res) => {
+  try {
+    const payload = buildSpecsPayload(req.body);
+
+    const { data } = await mlClient.post("/explain", payload);
+
+    res.json({
+      specs: payload,
+      explanation: data,
+    });
+  } catch (error) {
+    if (error.response) {
+      const status = error.response.status;
+      return res.status(status).json({
+        error:
+          status === 503
+            ? "The XAI explainer is not available on the ML service."
+            : "Unable to explain the prediction for the provided specifications.",
+        details: error.response.data,
+      });
+    }
+    console.error("Explanation gateway error:", error.message);
+    res.status(502).json({
+      error: "Unable to connect to the ML explanation service.",
+    });
+  }
+});
+
+// 5. Get Recent Predictions History
 app.get("/api/history", (req, res) => {
   res.json(recentPredictions);
 });
