@@ -6,11 +6,6 @@ A full-stack web app that predicts a fair **laptop price in INR** from its hardw
   <a href="https://miniproject-drab-zeta.vercel.app"><b>🔗 Live Demo: miniproject-drab-zeta.vercel.app</b></a>
 </p>
 
-<p align="center">
-  <img src="docs/qr.png" alt="QR code for the live demo" width="160"><br>
-  <sub>Scan to open the live demo</sub>
-</p>
-
 > **Note:** the backend runs on Render's free tier, so the first request after a period of inactivity can take ~30–60 seconds to wake up. The app shows a live service-status indicator.
 
 ---
