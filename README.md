@@ -166,7 +166,7 @@ docker run -p 5000:5000 specprice-api
 | Aman Usmani |
 | Shivanshu Rajput |
 
-Guide: _[Guide Name]_ · Department: _[Dept Name]_ · College: _[College Name]_
+Department: _B.TECH - AIML· College: GLA UNIVERSITY , MATHURA
 
 ## License
 
