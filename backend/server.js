@@ -14,7 +14,9 @@ const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
 // Middleware
 app.use(helmet());
-app.use(cors({ origin: FRONTEND_URL }));
+// FRONTEND_URL may hold several comma-separated origins
+const allowedOrigins = FRONTEND_URL.split(",").map((o) => o.trim());
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 app.use(morgan("dev"));
 

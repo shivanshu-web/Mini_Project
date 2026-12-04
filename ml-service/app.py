@@ -42,15 +42,15 @@ except Exception as exc:  # pragma: no cover
 
 
 class LaptopSpecsRequest(BaseModel):
-    company: str = Field(..., example="Dell")
-    type_name: str = Field(..., example="Notebook")
-    ram: int = Field(..., ge=2, le=128, example=8)
-    gpu: str = Field(..., example="Intel")
-    op_sys: str = Field(..., example="Windows")
-    cpu_brand: str = Field(..., example="Intel Core i5")
-    ssd: int = Field(..., ge=0, le=8192, example=512)
-    screen_size: float = Field(..., gt=8.0, lt=25.0, example=15.6)
-    resolution: str = Field(..., example="1920x1080")
+    company: str = Field(..., examples=["Dell"])
+    type_name: str = Field(..., examples=["Notebook"])
+    ram: int = Field(..., ge=2, le=128, examples=[8])
+    gpu: str = Field(..., examples=["Intel"])
+    op_sys: str = Field(..., examples=["Windows"])
+    cpu_brand: str = Field(..., examples=["Intel Core i5"])
+    ssd: int = Field(..., ge=0, le=8192, examples=[512])
+    screen_size: float = Field(..., gt=8.0, lt=25.0, examples=[15.6])
+    resolution: str = Field(..., examples=["1920x1080"])
 
     @field_validator("resolution")
     @classmethod
@@ -93,12 +93,15 @@ def compute_display_features(resolution: str, screen_size: float) -> tuple[float
     is_4k = 1 if (x_res >= 3840 or y_res >= 2160) else 0
     return round(ppi, 2), is_4k
 
+
 @app.get("/")
-# def root():
-#     return {
-#         "service": "Laptop Price Prediction ML API",
-#         "docs": "Visit http://127.0.0.1:8000/docs to test endpoints interactively"
-#     }
+def root():
+    return {
+        "service": "Laptop Price Prediction ML API",
+        "docs": "/docs",
+    }
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "model_loaded": True}

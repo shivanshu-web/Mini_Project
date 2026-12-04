@@ -1,0 +1,27 @@
+# Render Blueprint: New + > Blueprint > pick this repo > Apply.
+# Deploys everything in one go.
+services:
+  # Backend + ML service together in ONE web service (see Dockerfile)
+  - type: web
+    name: specprice-api
+    runtime: docker
+    plan: starter            # shap + xgboost + pandas need more than the 512 MB free tier
+    healthCheckPath: /api/health
+    envVars:
+      - key: FRONTEND_URL    # set to your frontend URL after the first deploy
+        sync: false
+
+  # Frontend (static site). Delete this block if you host the UI elsewhere.
+  - type: web
+    name: specprice-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL   # e.g. https://specprice-api.onrender.com/api
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

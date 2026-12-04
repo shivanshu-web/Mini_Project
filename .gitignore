@@ -1,18 +1,21 @@
-# Python virtual environments & cache
+# Python
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
-# Node dependencies & builds
+# Node
 node_modules/
 dist/
 build/
 
-# Environment variables & logs
+# Env / logs
 .env
 *.log
 
-# OS / Editor files
+# OS / editor
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
